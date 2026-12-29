@@ -12,6 +12,7 @@
 #include <map>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 #include "common/common_types.h"
 #include "common/thread_cpu_clock.h"
@@ -441,7 +442,11 @@ private:
 void NotePresentCrop(u32 width, u32 height);
 void OnPresent(std::chrono::steady_clock::time_point now);
 u64 NoteGuestPresent(std::chrono::steady_clock::time_point now);
+void NoteHostPresent(std::chrono::steady_clock::time_point now);
 [[nodiscard]] u64 PresentCount();
+[[nodiscard]] double HostPresentRate(std::chrono::steady_clock::duration span);
+[[nodiscard]] std::vector<double> GetRecentHostPresentFrameTimes(
+    std::chrono::steady_clock::duration span);
 
 [[nodiscard]] u32 GpuGaugeValue(GpuGauge gauge) noexcept;
 void NoteOverlayGpu(double percent, std::string_view source);

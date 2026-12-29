@@ -61,6 +61,11 @@ double NanosecondsPerTick() {
 constexpr size_t CauseCount = static_cast<size_t>(Cause::Count);
 constexpr size_t CounterCount = static_cast<size_t>(Counter::Count);
 constexpr u32 WindowPresents = 600;
+constexpr size_t HostPresentHistorySize = 4096;
+std::mutex g_host_present_mutex;
+std::array<std::chrono::steady_clock::time_point, HostPresentHistorySize> g_host_present_times{};
+size_t g_host_present_next{};
+size_t g_host_present_count{};
 
 struct State {
     std::mutex mutex;
@@ -399,6 +404,49 @@ u64 NoteGuestPresent(std::chrono::steady_clock::time_point now) {
         std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count());
     Detail::g_last_present_ns.store(ns, std::memory_order_relaxed);
     return Detail::g_present_count.fetch_add(1, std::memory_order_relaxed) + 1;
+}
+
+void NoteHostPresent(std::chrono::steady_clock::time_point now) {
+    std::scoped_lock lock{g_host_present_mutex};
+    g_host_present_times[g_host_present_next] = now;
+    g_host_present_next = (g_host_present_next + 1) % HostPresentHistorySize;
+    g_host_present_count = (std::min)(g_host_present_count + 1, HostPresentHistorySize);
+}
+
+std::vector<double> GetRecentHostPresentFrameTimes(std::chrono::steady_clock::duration span) {
+    using Clock = std::chrono::steady_clock;
+    const auto now = Clock::now();
+    const auto since = now - span;
+    std::vector<double> intervals;
+    std::scoped_lock lock{g_host_present_mutex};
+    const size_t first = (g_host_present_next + HostPresentHistorySize - g_host_present_count) %
+                         HostPresentHistorySize;
+    std::optional<Clock::time_point> previous;
+    for (size_t i = 0; i < g_host_present_count; ++i) {
+        const auto present = g_host_present_times[(first + i) % HostPresentHistorySize];
+        if (present > now) {
+            continue;
+        }
+        if (present < since) {
+            previous = present;
+            continue;
+        }
+        if (previous) {
+            intervals.push_back(std::chrono::duration<double, std::milli>(present - *previous)
+                                    .count());
+        }
+        previous = present;
+    }
+    return intervals;
+}
+
+double HostPresentRate(std::chrono::steady_clock::duration span) {
+    const auto intervals = GetRecentHostPresentFrameTimes(span);
+    double total_ms = 0.0;
+    for (const double interval : intervals) {
+        total_ms += interval;
+    }
+    return total_ms > 0.0 ? 1000.0 * static_cast<double>(intervals.size()) / total_ms : 0.0;
 }
 
 void OnPresent(std::chrono::steady_clock::time_point now) {

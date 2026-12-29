@@ -16,6 +16,8 @@
 #include <QWindow>
 #include <QTextLayout>
 
+#include "common/frame_stats.h"
+#include "common/game_ids.h"
 #include "common/memory_detect.h"
 #include "core/core.h"
 #include "core/perf_stats.h"
@@ -396,8 +398,12 @@ void PerformanceOverlay::Tick() {
         m_layout = ParsePerfOverlayLayout(m_options.layout);
     }
 
+    const auto* const process = m_system.ApplicationProcess();
+    const bool raiders = process != nullptr &&
+                         process->GetProgramId() == Common::GameIds::SplatoonRaidersProgramId;
     const std::vector<double> recent =
-        m_system.GetPerfStats().GetRecentFrameTimes(std::chrono::seconds{30});
+        raiders ? Common::FrameStats::GetRecentHostPresentFrameTimes(std::chrono::seconds{30})
+                : m_system.GetPerfStats().GetRecentFrameTimes(std::chrono::seconds{30});
     m_graph_ms.assign(recent.end() - static_cast<std::ptrdiff_t>(
                                          std::min(recent.size(), GraphFrames)),
                       recent.end());
@@ -405,7 +411,8 @@ void PerformanceOverlay::Tick() {
     m_frames = {};
     const std::vector<double> second = PerfFrameTail(recent, 1000.0);
     const bool presenting =
-        !m_system.GetPerfStats().GetRecentFrameTimes(std::chrono::seconds{1}).empty();
+        raiders ? !Common::FrameStats::GetRecentHostPresentFrameTimes(std::chrono::seconds{1}).empty()
+                : !m_system.GetPerfStats().GetRecentFrameTimes(std::chrono::seconds{1}).empty();
     if (presenting && !second.empty()) {
         std::vector<double> ten = PerfFrameTail(recent, 10000.0);
         std::sort(ten.begin(), ten.end());
