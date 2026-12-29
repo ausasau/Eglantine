@@ -2553,7 +2553,7 @@ private:
         const bool raiders_dynamic =
             process != nullptr && process->GetProgramId() == Common::GameIds::SplatoonRaidersProgramId &&
             process->IsRaidersDynamicFpsPatchApplied();
-        return raiders_dynamic ? 100 : speed;
+        return raiders_dynamic ? 0 : speed;
     }
 
     bool PresentCoreClock() const {
