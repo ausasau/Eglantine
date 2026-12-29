@@ -368,7 +368,7 @@ std::optional<VAddr> AppLoader_NSO::LoadModule(Kernel::KProcess& process, Core::
                 process.SetRaidersDynamicFpsPatchApplied(
                     true, load_base + module_start + text.location);
                 LOG_INFO(Loader,
-                         "Splatoon Raiders 30 FPS presentation / 60 Hz simulation hooks installed "
+                         "Splatoon Raiders dynamic FPS / fixed 60 Hz simulation hooks installed "
                          "for verified game update 1.1.0");
             } else {
                 LOG_WARNING(Loader,
