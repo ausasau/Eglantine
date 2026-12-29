@@ -1,5 +1,5 @@
 {
-  "synced_commit": "4e8859cc2f6e361a1ad4151128cc9712edc533f9",
+  "synced_commit": "e240f6638d06f053deec173a767588c18d1b50f1",
   "covered": [
     {
       "file": "src/core/hle/service/nvdrv/devices/nvhost_gpu.cpp",
@@ -94,10 +94,10 @@
     },
     {
       "file": "src/core/hle/service/nx2_gsv.h",
-      "what": "QueueRelease and its timer",
-      "from": "std::array<u32, 4> QueueRelease(",
+      "what": "queue the display release timer after present",
+      "from": "m_release_time = interval.count() == 0 ? now : (std::max)(now, m_release_time);",
       "to": "u32 m_release_syncpoint{~0U};",
-      "hash": "0037eb5bb89ab169"
+      "hash": "a2db80a9e1afa796"
     }
   ]
 }
