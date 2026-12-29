@@ -11,6 +11,7 @@
 #include <chrono>
 #include <vector>
 
+#include "common/frame_stats.h"
 #include "common/logging.h"
 #include "common/settings.h"
 #include "common/thread.h"
@@ -875,6 +876,10 @@ void PresentManager::SubmitToSwapchain(Frame* frame) {
     switch (const VkResult result = swapchain.Present(render_semaphore)) {
     case VK_SUCCESS:
     case VK_SUBOPTIMAL_KHR:
+        if (!frame->is_generated) {
+            Common::FrameStats::NoteHostPresent(std::chrono::steady_clock::now());
+        }
+        break;
     case VK_ERROR_OUT_OF_DATE_KHR:
         break;
     case VK_ERROR_SURFACE_LOST_KHR:

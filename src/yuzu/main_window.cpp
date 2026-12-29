@@ -23,6 +23,7 @@
 #include "common/crash_record.h"
 #include "common/driver_shader_cache.h"
 #include "common/frame_stats.h"
+#include "common/game_ids.h"
 #include "common/fs/path_util.h"
 #include "common/game_presets.h"
 #include "common/settings.h"
@@ -7970,7 +7971,13 @@ void MainWindow::UpdateStatusBar() {
         emu_speed_label->setText(tr("Speed: %1%").arg(results.emulation_speed * 100.0, 0, 'f', 0));
     }
 
-    QString fpsText = tr("Game: %1 FPS").arg(std::round(results.average_game_fps), 0, 'f', 0);
+    double displayed_fps = results.average_game_fps;
+    const auto* const process = QtCommon::system->ApplicationProcess();
+    if (process != nullptr &&
+        process->GetProgramId() == Common::GameIds::SplatoonRaidersProgramId) {
+        displayed_fps = Common::FrameStats::HostPresentRate(std::chrono::seconds{1});
+    }
+    QString fpsText = tr("Game: %1 FPS").arg(std::round(displayed_fps), 0, 'f', 0);
     if (!m_fpsSuffix.isEmpty())
         fpsText = fpsText % QStringLiteral(" (%1)").arg(m_fpsSuffix);
 

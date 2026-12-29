@@ -404,6 +404,17 @@ std::unique_ptr<TranslationMap> InitializeTranslations(QObject* parent) {
               "Takes precedence over dynamic FPS."));
     INSERT(Settings, yoshi_sync_movie_submits, tr("Yoshi: Synchronize GPU submissions during movies"),
            tr("Prevents a green title movie when asynchronous GPU emulation is enabled."));
+    INSERT(Settings, raiders_dynamic_fps,
+           tr("Splatoon Raiders: Dynamic FPS (experimental)"),
+           tr("Keeps the game's simulation at 60 updates per second while presentation runs uncapped. "
+              "At higher presentation rates, some frames render without advancing game logic; below 60 FPS, "
+              "the emulator catches up with multiple simulation updates. The game's own adaptive resolution "
+              "may lower 3D resolution when GPU frame times exceed its budget. Requires game update 1.1.0 "
+              "and the Dynarmic CPU backend. Restart the game after changing this option."));
+    INSERT(Settings, raiders_30fps, tr("Splatoon Raiders: Force 30 FPS"),
+           tr("Paces presentation at 30 FPS while retaining the game's 60 Hz simulation, using two "
+              "simulation updates per rendered frame. Takes precedence over Dynamic FPS. Requires game "
+              "update 1.1.0 and the Dynarmic CPU backend. Restart the game after changing this option."));
     INSERT(Settings, barrier_feedback_loops, tr("Barrier feedback loops"),
            tr("Improves rendering of transparency effects in specific games."));
     INSERT(Settings, enable_buffer_history, tr("Enable buffer history"),

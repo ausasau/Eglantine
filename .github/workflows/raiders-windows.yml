@@ -1,0 +1,29 @@
+name: Raiders Windows build
+
+on:
+  push:
+    branches:
+      - raiders-dynamic-fps
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x86_64
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      sha: ${{ github.sha }}
+      version: "1.2.1"
+      display: "Raiders Dynamic FPS"
+      refspec: "raiders-dynamic-fps"
+      tag: "branch-raiders-dynamic-fps"
+      release: false
+      nightly: true
+      pgo: none
+      follow_branch: "raiders-dynamic-fps"
+      save_cache: false
