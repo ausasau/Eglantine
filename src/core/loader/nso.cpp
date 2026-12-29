@@ -316,7 +316,8 @@ std::optional<VAddr> AppLoader_NSO::LoadModule(Kernel::KProcess& process, Core::
     if (load_into_process && name == "main" &&
         process.GetProgramId() == Common::GameIds::SplatoonRaidersProgramId) {
         process.SetRaidersDynamicFpsPatchApplied(false);
-        if (Settings::values.raiders_dynamic_fps.GetValue()) {
+        if (Settings::values.raiders_dynamic_fps.GetValue() ||
+            Settings::values.raiders_30fps.GetValue()) {
             constexpr std::array<u8, 0x20> BuildId{
                 0x66, 0x3C, 0x2E, 0x08, 0x7A, 0x08, 0x3F, 0x05, 0x30, 0x7F,
                 0x22, 0x9D, 0xFC, 0x40, 0x42, 0xD5, 0xBC, 0xC9, 0x06, 0xB6,
@@ -368,7 +369,7 @@ std::optional<VAddr> AppLoader_NSO::LoadModule(Kernel::KProcess& process, Core::
                 process.SetRaidersDynamicFpsPatchApplied(
                     true, load_base + module_start + text.location);
                 LOG_INFO(Loader,
-                         "Splatoon Raiders dynamic FPS / fixed 60 Hz simulation hooks installed "
+                         "Splatoon Raiders frame pacing / fixed 60 Hz simulation hooks installed "
                          "for verified game update 1.1.0");
             } else {
                 LOG_WARNING(Loader,

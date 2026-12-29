@@ -2546,32 +2546,18 @@ private:
         return m_objects->mkw_movie_activity.PresentationSpeed(MkwMovieNow(system), configured_speed);
     }
 
-    bool RaidersDynamicFpsEnabled() const {
+    bool RaidersFramePacingEnabled() const {
         const auto* const process = system.ApplicationProcess();
         return process != nullptr && process->GetProgramId() == Common::GameIds::SplatoonRaidersProgramId &&
                process->IsRaidersDynamicFpsPatchApplied();
     }
 
     std::chrono::nanoseconds PresentationInterval(u32 swap_interval, u32 refresh_rate) const {
-        if (RaidersDynamicFpsEnabled()) {
-            u32 target_fps = 0;
-            switch (Settings::values.raiders_fps_limit.GetValue()) {
-            case Settings::RaidersFpsLimit::Target_30:
-                target_fps = 30;
-                break;
-            case Settings::RaidersFpsLimit::Target_60:
-                target_fps = 60;
-                break;
-            case Settings::RaidersFpsLimit::Target_120:
-                target_fps = 120;
-                break;
-            case Settings::RaidersFpsLimit::Uncapped:
+        if (RaidersFramePacingEnabled()) {
+            if (!Settings::values.raiders_30fps.GetValue()) {
                 return {};
             }
-            if (target_fps == 0) {
-                return {};
-            }
-            return std::chrono::nanoseconds{1'000'000'000LL * swap_interval / target_fps};
+            return std::chrono::nanoseconds{1'000'000'000LL * swap_interval / 30};
         }
 
         const u32 speed = PresentationSpeed();
@@ -2597,7 +2583,7 @@ private:
         if (interval.count() == 0) {
             return;
         }
-        const bool raiders_dynamic = RaidersDynamicFpsEnabled();
+        const bool raiders_dynamic = RaidersFramePacingEnabled();
         if (timing != std::exchange(m_swap_word, timing)) {
             LOG_INFO(Service, "nx2:vi2 present #{} swap interval {} at {} Hz (word 12 = {:#x})",
                      m_presents, swap_interval, refresh_rate, timing);

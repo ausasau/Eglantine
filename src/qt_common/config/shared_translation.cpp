@@ -406,17 +406,15 @@ std::unique_ptr<TranslationMap> InitializeTranslations(QObject* parent) {
            tr("Prevents a green title movie when asynchronous GPU emulation is enabled."));
     INSERT(Settings, raiders_dynamic_fps,
            tr("Splatoon Raiders: Dynamic FPS (experimental)"),
-           tr("Keeps the game's simulation at 60 updates per second while presentation follows the separate "
-              "Splatoon Raiders FPS limit setting. At 30 or 60 FPS, the emulator catches up with multiple "
-              "simulation updates; at 120 FPS or uncapped, it may render without advancing game logic. "
-              "Known limitation: floor-ink detection can lag during catch-up because intermediate render jobs "
-              "skip GPU query submissions. Requires game update 1.1.0 and Dynarmic. Restart the game after "
-              "changing this option."));
-    INSERT(Settings, raiders_fps_limit,
-           tr("Splatoon Raiders: Presentation FPS limit"),
-           tr("Sets the presentation cap without changing the game's fixed 60 Hz simulation. Choose 30, 60, "
-              "or 120 FPS, or uncapped. 120 FPS requires a display and system capable of presenting at that rate. "
-              "Takes effect immediately while dynamic FPS is enabled."));
+           tr("Keeps the game's simulation at 60 updates per second while presentation runs uncapped. "
+              "At higher presentation rates, some frames render without advancing game logic; below 60 FPS, "
+              "the emulator catches up with multiple simulation updates. The game's own adaptive resolution "
+              "may lower 3D resolution when GPU frame times exceed its budget. Requires game update 1.1.0 "
+              "and the Dynarmic CPU backend. Restart the game after changing this option."));
+    INSERT(Settings, raiders_30fps, tr("Splatoon Raiders: Force 30 FPS"),
+           tr("Paces presentation at 30 FPS while retaining the game's 60 Hz simulation, using two "
+              "simulation updates per rendered frame. Takes precedence over Dynamic FPS. Requires game "
+              "update 1.1.0 and the Dynarmic CPU backend. Restart the game after changing this option."));
     INSERT(Settings, barrier_feedback_loops, tr("Barrier feedback loops"),
            tr("Improves rendering of transparency effects in specific games."));
     INSERT(Settings, enable_buffer_history, tr("Enable buffer history"),
@@ -554,13 +552,6 @@ std::unique_ptr<ComboboxTranslationMap> ComboboxEnumeration(QObject* parent) {
                               PAIR(FramePacingMode, Target_60, tr("60 FPS")),
                               PAIR(FramePacingMode, Target_90, tr("90 FPS")),
                               PAIR(FramePacingMode, Target_120, tr("120 FPS")),
-                          }});
-    translations->insert({Settings::EnumMetadata<Settings::RaidersFpsLimit>::Index(),
-                          {
-                              PAIR(RaidersFpsLimit, Target_30, tr("30 FPS")),
-                              PAIR(RaidersFpsLimit, Target_60, tr("60 FPS")),
-                              PAIR(RaidersFpsLimit, Target_120, tr("120 FPS")),
-                              PAIR(RaidersFpsLimit, Uncapped, tr("Uncapped")),
                           }});
     translations->insert({Settings::EnumMetadata<Settings::ColdHintMode>::Index(),
                           {
