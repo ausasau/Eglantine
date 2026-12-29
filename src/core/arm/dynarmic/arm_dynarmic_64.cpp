@@ -463,8 +463,6 @@ void DynarmicCallbacks64::CallSVC(u32 svc) {
             return;
         }
 
-        // Deferred catch-up ticks do not submit their render jobs. Returning no free query avoids
-        // wedging Raiders' alternating GPU query rings, but can leave the ink-under-player result stale.
         if (svc == 0xF104 && site == base + QueryFreeLoad) {
             const u64 query = jit.GetRegister(0);
             const u32 phase = state.phase.load(std::memory_order_acquire);
