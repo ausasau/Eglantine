@@ -2619,14 +2619,17 @@ private:
                     period = m_vsync->period;
                 }
             }
+            const bool valid_vblank =
+                period.count() > 0 && refresh_rate != 0 && display_hz != 0 &&
+                display_hz % refresh_rate == 0 &&
+                period.count() == 1'000'000'000LL / display_hz;
             const auto vblank_interval =
-                period * swap_interval * (display_hz / refresh_rate);
+                valid_vblank ? period * swap_interval * (display_hz / refresh_rate)
+                             : std::chrono::nanoseconds{};
             const bool shared_vsync =
-                period.count() > 0 && display_hz % refresh_rate == 0 &&
-                period.count() == 1'000'000'000LL / display_hz &&
-                (raiders_dynamic ? core_interval == vblank_interval : speed == 100);
+                valid_vblank && (raiders_dynamic ? core_interval == vblank_interval : speed == 100);
             if (shared_vsync) {
-                core_interval = period * swap_interval * (display_hz / refresh_rate);
+                core_interval = vblank_interval;
                 if (m_next_core_vblank == std::chrono::nanoseconds{} ||
                     (m_next_core_vblank - phase).count() % period.count() != 0 ||
                     now > m_next_core_vblank + core_interval) {

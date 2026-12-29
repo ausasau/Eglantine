@@ -378,8 +378,6 @@ void DynarmicCallbacks64::CallSVC(u32 svc) {
                         fps_limit == Settings::RaidersFpsLimit::Target_30 ||
                         fps_limit == Settings::RaidersFpsLimit::Target_60;
                     if (count < 1 && require_logic_tick) {
-                        // With a 30/60 FPS cap, never insert a render-only frame.
-                        // Preserve the fractional timing error so later frames can still catch up to 60 Hz.
                         state.debt_ns = owed > 0 ? owed - static_cast<s64>(TickPeriodNs)
                                                  : -static_cast<s64>(TickPeriodNs);
                         ticks = 1;
