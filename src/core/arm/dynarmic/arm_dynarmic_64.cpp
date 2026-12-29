@@ -421,10 +421,12 @@ void DynarmicCallbacks64::CallSVC(u32 svc) {
             const u64 event = jit.GetRegister(0);
             if (state.procframe_wait_active) {
                 state.procframe_wait_active = false;
+                jit.SetRegister(30, return_pc);
                 return;
             }
             if (event != 0 && state.consumed_event == event) {
                 state.consumed_event = 0;
+                jit.SetRegister(30, return_pc);
                 return;
             }
             state.procframe_wait_active = true;
