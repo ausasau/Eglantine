@@ -41,6 +41,7 @@
 #include "dynarmic/interface/A64/config.h"
 #include "dynarmic/interface/jit_creation.h"
 #include "dynarmic/interface/jit_stats.h"
+#include "video_core/gpu.h"
 #include "video_core/nx2_spikes.h"
 
 namespace Core {
