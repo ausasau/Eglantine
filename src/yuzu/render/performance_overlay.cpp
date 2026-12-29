@@ -20,6 +20,7 @@
 #include "common/game_ids.h"
 #include "common/memory_detect.h"
 #include "core/core.h"
+#include "core/hle/kernel/k_process.h"
 #include "core/perf_stats.h"
 #include "video_core/gpu.h"
 #include "video_core/renderer_base.h"
