@@ -156,9 +156,7 @@ jobs:
       arch: x86_64
       save_cache: ${{ inputs.save_cache || (needs.prepare.outputs.kind == 'daily') }}
 
-  # Posts to the CI alerts channel whenever a job in this run fails. Nix is
-  # included; when it is the only failure the notice also says that it does
-  # not block release publication, matching Nix's non-gating role.
+  # Posts to the CI alerts channel whenever the build or a required check fails.
   failure-notice:
     name: CI failure notice
     needs: [prepare, linux, release]
@@ -285,6 +283,7 @@ jobs:
     if: >-
       always() &&
       needs.prepare.result == 'success' &&
+      needs.linux.result == 'success' &&
       needs.prepare.outputs.skip != 'true' &&
       needs.prepare.outputs.publish == 'true' &&
       !contains(needs.*.result, 'failure') &&
