@@ -2415,7 +2415,7 @@ private:
         const auto* const process = system.ApplicationProcess();
         const bool raiders_dynamic =
             process != nullptr && process->GetProgramId() == Settings::SplatoonRaidersProgramId &&
-            process->IsRaidersDynamicFpsPatchApplied() && Settings::values.raiders_dynamic_fps.GetValue();
+            process->IsRaidersDynamicFpsPatchApplied();
         // Keep Raiders' simulation and presentation in lockstep. Its catch-up hook must not
         // run ahead of the actual display queue and accumulate draw-only frames.
         return enabled && !raiders_dynamic && Settings::values.use_multi_core.GetValue();
@@ -2528,7 +2528,7 @@ private:
             process->IsMkwDynamicFpsPatchApplied() && Settings::values.mkw_dynamic_fps.GetValue();
         const bool raiders_30 =
             process != nullptr && process->GetProgramId() == Settings::SplatoonRaidersProgramId &&
-            process->IsRaidersDynamicFpsPatchApplied() && Settings::values.raiders_dynamic_fps.GetValue();
+            process->IsRaidersDynamicFpsPatchApplied();
         u32 swap_interval = std::clamp<u32>(timing >> 16, 1, 4);
         if (mkw_dynamic) {
             swap_interval = 1;
@@ -2552,7 +2552,7 @@ private:
         const auto* const process = system.ApplicationProcess();
         const bool raiders_30 =
             process != nullptr && process->GetProgramId() == Settings::SplatoonRaidersProgramId &&
-            process->IsRaidersDynamicFpsPatchApplied() && Settings::values.raiders_dynamic_fps.GetValue();
+            process->IsRaidersDynamicFpsPatchApplied();
         return speed == 0 && raiders_30 ? 100 : speed;
     }
 
