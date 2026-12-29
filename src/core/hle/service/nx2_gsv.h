@@ -2421,7 +2421,7 @@ private:
                                     Common::GameIds::OcarinaOfTimeProgramId;
         const auto* const process = system.ApplicationProcess();
         const bool raiders_dynamic =
-            process != nullptr && process->GetProgramId() == Settings::SplatoonRaidersProgramId &&
+            process != nullptr && process->GetProgramId() == Common::GameIds::SplatoonRaidersProgramId &&
             process->IsRaidersDynamicFpsPatchApplied();
         return enabled && !raiders_dynamic && Settings::values.use_multi_core.GetValue();
     }
@@ -2532,7 +2532,7 @@ private:
             process != nullptr && process->GetProgramId() == Settings::MarioKartWorldProgramId &&
             process->IsMkwDynamicFpsPatchApplied() && Settings::values.mkw_dynamic_fps.GetValue();
         const bool raiders_30 =
-            process != nullptr && process->GetProgramId() == Settings::SplatoonRaidersProgramId &&
+            process != nullptr && process->GetProgramId() == Common::GameIds::SplatoonRaidersProgramId &&
             process->IsRaidersDynamicFpsPatchApplied();
         u32 swap_interval = std::clamp<u32>(timing >> 16, 1, 4);
         if (mkw_dynamic) {
@@ -2556,7 +2556,7 @@ private:
             m_objects->mkw_movie_activity.PresentationSpeed(MkwMovieNow(system), configured_speed);
         const auto* const process = system.ApplicationProcess();
         const bool raiders_30 =
-            process != nullptr && process->GetProgramId() == Settings::SplatoonRaidersProgramId &&
+            process != nullptr && process->GetProgramId() == Common::GameIds::SplatoonRaidersProgramId &&
             process->IsRaidersDynamicFpsPatchApplied();
         return raiders_30 ? 100 : speed;
     }
