@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -252,6 +253,150 @@ void DynarmicCallbacks64::ExceptionRaised(u64 pc, Dynarmic::A64::Exception excep
 }
 
 void DynarmicCallbacks64::CallSVC(u32 svc) {
+    if (m_process != nullptr && m_process->IsRaidersDynamicFpsPatchApplied()) {
+        auto& state = m_process->GetRaidersDynamicFpsState();
+        auto& jit = *m_parent.m_jit;
+        const u64 return_pc = jit.GetPC();
+        const u64 site = return_pc - sizeof(u32);
+        const u64 base = state.main_base;
+        constexpr u32 DeferRender = 1;
+        constexpr u32 BankOpen = 2;
+        constexpr u32 SkipLogic = 4;
+        constexpr u64 ProcFrameCall = 0x31B8DCC;
+        constexpr u64 NodeFlagsLoad = 0x31BC0B0;
+        constexpr u64 JobFlagsLoad = 0x34E9600;
+        constexpr u64 PostDrawLoad = 0x34E9004;
+        constexpr u64 QueryFreeLoad = 0x11CB544;
+
+        if (svc == 0xF100 && site == base + ProcFrameCall) {
+            if (state.frame_active) {
+                if (state.calls_remaining != 0) {
+                    --state.calls_remaining;
+                }
+                ++state.call_index;
+                if (state.calls_remaining != 0) {
+                    const u32 phase =
+                        (state.call_index != 0 ? BankOpen : 0) |
+                        (state.call_index + 1 < state.total_calls ? DeferRender : 0);
+                    state.phase.store(phase, std::memory_order_release);
+                    jit.SetRegister(0, state.frame_object);
+                    jit.SetRegister(30, site);
+                    jit.SetPC(state.calc_address);
+                } else {
+                    state.frame_active = false;
+                    state.phase.store(0, std::memory_order_release);
+                    jit.SetRegister(30, return_pc);
+                    jit.SetPC(return_pc);
+                }
+                return;
+            }
+
+            const u64 calc_address = jit.GetRegister(8);
+            if (calc_address != base + 0x11C0CC0) {
+                LOG_WARNING(Core_ARM,
+                            "Splatoon Raiders FPS hook found an unexpected calc target {:#x}; "
+                            "running one original update",
+                            calc_address);
+                jit.SetRegister(30, return_pc);
+                jit.SetPC(calc_address);
+                return;
+            }
+
+            constexpr u64 TickPeriodNs = 16'666'667;
+            constexpr u64 StallNs = 50'000'000;
+            constexpr u64 GapNs = 250'000'000;
+            const u64 now_ns = static_cast<u64>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(
+                    std::chrono::steady_clock::now().time_since_epoch())
+                    .count());
+            u32 ticks = 1;
+            if (state.last_frame_ns == 0) {
+                state.debt_ns = 0;
+                state.slow_frames = 0;
+            } else {
+                const u64 elapsed = now_ns - state.last_frame_ns;
+                bool reset = elapsed > GapNs;
+                if (reset || elapsed < 40'000'000) {
+                    state.slow_frames = 0;
+                } else if (state.slow_frames < 2) {
+                    ++state.slow_frames;
+                    reset = elapsed >= StallNs;
+                }
+                if (reset) {
+                    state.debt_ns = 0;
+                    ticks = 1;
+                } else {
+                    const s64 owed = state.debt_ns + static_cast<s64>(elapsed);
+                    s64 count = (owed + static_cast<s64>(TickPeriodNs / 2)) /
+                                static_cast<s64>(TickPeriodNs);
+                    if (count < 0) {
+                        count = 0;
+                    }
+                    if (count > 4) {
+                        state.debt_ns = 0;
+                        ticks = 4;
+                    } else {
+                        ticks = static_cast<u32>(count);
+                        state.debt_ns = owed - count * static_cast<s64>(TickPeriodNs);
+                    }
+                }
+            }
+            state.last_frame_ns = now_ns;
+            state.frame_object = jit.GetRegister(0);
+            state.calc_address = calc_address;
+            state.total_calls = ticks;
+            state.calls_remaining = ticks == 0 ? 1 : ticks;
+            state.call_index = 0;
+            state.frame_active = true;
+            state.draw_only.store(ticks == 0, std::memory_order_release);
+            state.phase.store(
+                ticks == 0 ? SkipLogic : (ticks > 1 ? DeferRender : 0),
+                std::memory_order_release);
+            jit.SetRegister(0, state.frame_object);
+            jit.SetRegister(30, site);
+            jit.SetPC(calc_address);
+            return;
+        }
+
+        if (svc == 0xF101 && site == base + NodeFlagsLoad) {
+            const u64 node = jit.GetRegister(0);
+            u32 flags = m_memory.Read8(node + 0x7C);
+            const u32 phase = state.phase.load(std::memory_order_acquire);
+            if (phase != 0 && (flags & 1) == 0) {
+                const u64 delegate = m_memory.Read64(node + 0x60);
+                if ((delegate == base + 0x3E059A0 && (phase & SkipLogic) != 0) ||
+                    (delegate == base + 0x34DD9E0 && (phase & BankOpen) != 0) ||
+                    (delegate == base + 0x34DE260 && (phase & DeferRender) != 0)) {
+                    flags |= 1;
+                }
+            }
+            jit.SetRegister(8, flags);
+            return;
+        }
+
+        if (svc == 0xF102 && site == base + JobFlagsLoad) {
+            const u64 job = jit.GetRegister(0);
+            const u32 phase = state.phase.load(std::memory_order_acquire);
+            jit.SetRegister(22, (phase & DeferRender) != 0 ? 0 : m_memory.Read32(job + 0x10));
+            return;
+        }
+
+        if (svc == 0xF103 && site == base + PostDrawLoad) {
+            const u64 job = jit.GetRegister(0);
+            jit.SetRegister(0, state.draw_only.load(std::memory_order_acquire)
+                                   ? 0
+                                   : m_memory.Read64(job + 0x18));
+            return;
+        }
+
+        if (svc == 0xF104 && site == base + QueryFreeLoad) {
+            const u64 query = jit.GetRegister(0);
+            const u32 phase = state.phase.load(std::memory_order_acquire);
+            jit.SetRegister(8, (phase & DeferRender) != 0 ? 0 : m_memory.Read32(query + 0x40));
+            return;
+        }
+    }
+
 #if defined(ARCHITECTURE_x86_64)
     if (m_parent.m_scalar_thread && svc >= NvnHle::Thunk::SvcBase &&
         m_parent.TryScalarSvc(svc)) {

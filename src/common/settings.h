@@ -730,6 +730,8 @@ struct Values {
     SwitchableSetting<bool> hyrule_30fps{linkage, false, "hyrule_30fps", Category::RendererAdvanced};
     SwitchableSetting<bool> yoshi_sync_movie_submits{
         linkage, true, "yoshi_sync_movie_submits", Category::RendererAdvanced};
+    SwitchableSetting<bool> raiders_dynamic_fps{linkage, false, "raiders_dynamic_fps",
+                                                Category::RendererAdvanced};
 
     SwitchableSetting<bool> use_reactive_flushing{linkage,
 #ifdef __ANDROID__

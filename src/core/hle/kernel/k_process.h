@@ -60,6 +60,21 @@ public:
     using ThreadList = Common::IntrusiveListMemberTraits<&KThread::m_process_list_node>::ListType;
     using SharedMemoryInfoList = Common::IntrusiveListBaseTraits<KSharedMemoryInfo>::ListType;
 
+    struct RaidersDynamicFpsState {
+        std::atomic<u32> phase{};
+        std::atomic<bool> draw_only{};
+        u64 main_base{};
+        bool frame_active{};
+        u64 calc_address{};
+        u64 frame_object{};
+        u32 calls_remaining{};
+        u32 total_calls{};
+        u32 call_index{};
+        u64 last_frame_ns{};
+        s64 debt_ns{};
+        u32 slow_frames{};
+    };
+
     static constexpr size_t AslrAlignment = 2_MiB;
 
 public:
@@ -128,6 +143,8 @@ private:
 
     std::atomic<s64> m_cpu_time{};
     std::atomic_bool m_mkw_dynamic_fps_patch_applied{};
+    std::atomic_bool m_raiders_dynamic_fps_patch_applied{};
+    RaidersDynamicFpsState m_raiders_dynamic_fps_state{};
     std::atomic<u64> m_oot_delta_address{};
     std::atomic<u64> m_frame_interval_address{};
     std::atomic<u64> m_frame_interval_source_address{};
@@ -204,6 +221,31 @@ public:
 
     void SetMkwDynamicFpsPatchApplied(bool applied) {
         m_mkw_dynamic_fps_patch_applied.store(applied, std::memory_order_relaxed);
+    }
+
+    bool IsRaidersDynamicFpsPatchApplied() const {
+        return m_raiders_dynamic_fps_patch_applied.load(std::memory_order_relaxed);
+    }
+
+    RaidersDynamicFpsState& GetRaidersDynamicFpsState() {
+        return m_raiders_dynamic_fps_state;
+    }
+
+    void SetRaidersDynamicFpsPatchApplied(bool applied, u64 main_base = 0) {
+        auto& state = m_raiders_dynamic_fps_state;
+        state.phase.store(0, std::memory_order_relaxed);
+        state.draw_only.store(false, std::memory_order_relaxed);
+        state.main_base = main_base;
+        state.frame_active = false;
+        state.calc_address = 0;
+        state.frame_object = 0;
+        state.calls_remaining = 0;
+        state.total_calls = 0;
+        state.call_index = 0;
+        state.last_frame_ns = 0;
+        state.debt_ns = 0;
+        state.slow_frames = 0;
+        m_raiders_dynamic_fps_patch_applied.store(applied, std::memory_order_relaxed);
     }
 
     u64 GetOotDeltaAddress() const {

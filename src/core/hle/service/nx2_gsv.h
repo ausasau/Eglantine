@@ -2520,9 +2520,17 @@ private:
         const bool mkw_dynamic =
             process != nullptr && process->GetProgramId() == Settings::MarioKartWorldProgramId &&
             process->IsMkwDynamicFpsPatchApplied() && Settings::values.mkw_dynamic_fps.GetValue();
+        const bool raiders_30 =
+            process != nullptr && process->GetProgramId() == Settings::SplatoonRaidersProgramId &&
+            process->IsRaidersDynamicFpsPatchApplied() && Settings::values.raiders_dynamic_fps.GetValue();
         u32 swap_interval = std::clamp<u32>(timing >> 16, 1, 4);
         if (mkw_dynamic) {
             swap_interval = 1;
+        }
+        if (raiders_30) {
+            const u32 refresh_rate =
+                Nx2DisplayRate::SwapOfWord(timing, Nx2DisplayRate::g_state.Hz()).hz;
+            swap_interval = (std::max<u32>)(1, (refresh_rate + 15) / 30);
         }
         if (forced_interval != 0 && !system.GPU().IsNx2VideoPlaying()) {
             swap_interval = forced_interval;
@@ -2531,8 +2539,15 @@ private:
     }
 
     u32 PresentationSpeed() const {
-        const u32 speed = Settings::values.use_speed_limit.GetValue() ? Settings::SpeedLimit() : 0;
-        return m_objects->mkw_movie_activity.PresentationSpeed(MkwMovieNow(system), speed);
+        const u32 configured_speed =
+            Settings::values.use_speed_limit.GetValue() ? Settings::SpeedLimit() : 0;
+        const u32 speed =
+            m_objects->mkw_movie_activity.PresentationSpeed(MkwMovieNow(system), configured_speed);
+        const auto* const process = system.ApplicationProcess();
+        const bool raiders_30 =
+            process != nullptr && process->GetProgramId() == Settings::SplatoonRaidersProgramId &&
+            process->IsRaidersDynamicFpsPatchApplied() && Settings::values.raiders_dynamic_fps.GetValue();
+        return speed == 0 && raiders_30 ? 100 : speed;
     }
 
     bool PresentCoreClock() const {
