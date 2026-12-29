@@ -352,10 +352,12 @@ void DynarmicCallbacks64::CallSVC(u32 svc) {
                     const s64 owed = state.debt_ns + static_cast<s64>(elapsed);
                     s64 count = (owed + static_cast<s64>(TickPeriodNs / 2)) /
                                 static_cast<s64>(TickPeriodNs);
-                    if (count < 0) {
-                        count = 0;
-                    }
-                    if (count > 4) {
+                    if (count < 1) {
+                        state.debt_ns = owed > 0
+                                            ? owed - static_cast<s64>(TickPeriodNs)
+                                            : -static_cast<s64>(TickPeriodNs);
+                        ticks = 1;
+                    } else if (count > 4) {
                         state.debt_ns = 0;
                         ticks = 4;
                     } else {
