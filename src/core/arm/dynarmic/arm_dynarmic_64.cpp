@@ -373,9 +373,6 @@ void DynarmicCallbacks64::CallSVC(u32 svc) {
                     const s64 owed = state.debt_ns + static_cast<s64>(elapsed);
                     s64 count = (owed + static_cast<s64>(TickPeriodNs / 2)) /
                                 static_cast<s64>(TickPeriodNs);
-                    // Above 60 rendered FPS, some frames need no simulation update.
-                    // The single calc invocation below still performs render setup and
-                    // finalization; SkipLogic prevents it from advancing game state.
                     if (count < 0) {
                         count = 0;
                     }
