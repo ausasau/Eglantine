@@ -313,7 +313,7 @@ std::optional<VAddr> AppLoader_NSO::LoadModule(Kernel::KProcess& process, Core::
         }
     }
 
-    if (name == "main" &&
+    if (load_into_process && name == "main" &&
         process.GetProgramId() == Common::GameIds::SplatoonRaidersProgramId) {
         process.SetRaidersDynamicFpsPatchApplied(false);
         if (Settings::values.raiders_dynamic_fps.GetValue()) {
