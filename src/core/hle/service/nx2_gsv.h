@@ -2562,13 +2562,13 @@ private:
     }
 
     void PaceToVblank(u32 timing) {
-        const u32 speed = PresentationSpeed();
-        if (speed == 0) {
-            return;
-        }
         const u32 swap_interval = SwapInterval(timing);
         const u32 display_hz = Nx2DisplayRate::g_state.Hz();
         const u32 refresh_rate = Nx2DisplayRate::SwapOfWord(timing, display_hz).hz;
+        const u32 speed = PresentationSpeed(refresh_rate);
+        if (speed == 0) {
+            return;
+        }
         if (timing != std::exchange(m_swap_word, timing)) {
             LOG_INFO(Service, "nx2:vi2 present #{} swap interval {} at {} Hz (word 12 = {:#x})",
                      m_presents, swap_interval, refresh_rate, timing);

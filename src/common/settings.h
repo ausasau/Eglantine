@@ -732,6 +732,9 @@ struct Values {
         linkage, true, "yoshi_sync_movie_submits", Category::RendererAdvanced};
     SwitchableSetting<bool> raiders_dynamic_fps{linkage, false, "raiders_dynamic_fps",
                                                 Category::RendererAdvanced};
+    SwitchableSetting<RaidersFpsLimit, true> raiders_fps_limit{
+        linkage, RaidersFpsLimit::Target_60, RaidersFpsLimit::Target_30, RaidersFpsLimit::Uncapped,
+        "raiders_fps_limit", Category::RendererAdvanced, Specialization::Default, true, true};
 
     SwitchableSetting<bool> use_reactive_flushing{linkage,
 #ifdef __ANDROID__

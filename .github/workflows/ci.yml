@@ -284,6 +284,7 @@ jobs:
       always() &&
       needs.prepare.result == 'success' &&
       needs.linux.result == 'success' &&
+      needs.windows.result == 'success' &&
       needs.prepare.outputs.skip != 'true' &&
       needs.prepare.outputs.publish == 'true' &&
       !contains(needs.*.result, 'failure') &&

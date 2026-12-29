@@ -548,6 +548,13 @@ std::unique_ptr<ComboboxTranslationMap> ComboboxEnumeration(QObject* parent) {
                               PAIR(FramePacingMode, Target_90, tr("90 FPS")),
                               PAIR(FramePacingMode, Target_120, tr("120 FPS")),
                           }});
+    translations->insert({Settings::EnumMetadata<Settings::RaidersFpsLimit>::Index(),
+                          {
+                              PAIR(RaidersFpsLimit, Target_30, tr("30 FPS")),
+                              PAIR(RaidersFpsLimit, Target_60, tr("60 FPS")),
+                              PAIR(RaidersFpsLimit, Target_120, tr("120 FPS")),
+                              PAIR(RaidersFpsLimit, Uncapped, tr("Uncapped")),
+                          }});
     translations->insert({Settings::EnumMetadata<Settings::ColdHintMode>::Index(),
                           {
                               PAIR(ColdHintMode, Off, tr("Off")),
