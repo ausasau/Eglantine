@@ -274,6 +274,10 @@ void DynarmicCallbacks64::CallSVC(u32 svc) {
             if (state.frame_active) {
                 if (state.wait_pending) {
                     state.wait_pending = false;
+                    const u32 phase =
+                        (state.call_index != 0 ? BankOpen : 0) |
+                        (state.call_index + 1 < state.total_calls ? DeferRender : 0);
+                    state.phase.store(phase, std::memory_order_release);
                     jit.SetRegister(0, state.frame_object);
                     jit.SetRegister(30, site);
                     jit.SetPC(state.calc_address);
@@ -284,10 +288,6 @@ void DynarmicCallbacks64::CallSVC(u32 svc) {
                 }
                 ++state.call_index;
                 if (state.calls_remaining != 0) {
-                    const u32 phase =
-                        (state.call_index != 0 ? BankOpen : 0) |
-                        (state.call_index + 1 < state.total_calls ? DeferRender : 0);
-                    state.phase.store(phase, std::memory_order_release);
                     const u64 frame_vtable = m_memory.Read64(state.frame_object);
                     if (state.call_index == 1 && state.total_calls > 1 &&
                         m_memory.Read64(frame_vtable + 0x120) == base + 0x31B8EB0) {
@@ -298,6 +298,10 @@ void DynarmicCallbacks64::CallSVC(u32 svc) {
                         jit.SetPC(base + WaitEvent);
                         return;
                     }
+                    const u32 phase =
+                        (state.call_index != 0 ? BankOpen : 0) |
+                        (state.call_index + 1 < state.total_calls ? DeferRender : 0);
+                    state.phase.store(phase, std::memory_order_release);
                     jit.SetRegister(0, state.frame_object);
                     jit.SetRegister(30, site);
                     jit.SetPC(state.calc_address);
