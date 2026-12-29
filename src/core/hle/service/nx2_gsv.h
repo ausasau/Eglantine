@@ -2553,7 +2553,6 @@ private:
         const bool raiders_dynamic =
             process != nullptr && process->GetProgramId() == Common::GameIds::SplatoonRaidersProgramId &&
             process->IsRaidersDynamicFpsPatchApplied();
-        // Keep normal-speed presentation pacing, but do not impose a 30 FPS interval.
         return raiders_dynamic ? 100 : speed;
     }
 
