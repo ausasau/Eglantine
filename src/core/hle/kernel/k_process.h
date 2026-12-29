@@ -73,6 +73,9 @@ public:
         u64 last_frame_ns{};
         s64 debt_ns{};
         u32 slow_frames{};
+        u64 consumed_event{};
+        bool wait_pending{};
+        bool procframe_wait_active{};
     };
 
     static constexpr size_t AslrAlignment = 2_MiB;
@@ -245,6 +248,9 @@ public:
         state.last_frame_ns = 0;
         state.debt_ns = 0;
         state.slow_frames = 0;
+        state.consumed_event = 0;
+        state.wait_pending = false;
+        state.procframe_wait_active = false;
         m_raiders_dynamic_fps_patch_applied.store(applied, std::memory_order_relaxed);
     }
 

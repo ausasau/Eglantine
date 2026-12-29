@@ -328,12 +328,13 @@ std::optional<VAddr> AppLoader_NSO::LoadModule(Kernel::KProcess& process, Core::
             constexpr auto MakeSvc = [](u32 immediate) {
                 return 0xD4000001U | (immediate << 5);
             };
-            constexpr std::array<HookSite, 5> Hooks{{
+            constexpr std::array<HookSite, 6> Hooks{{
                 {0x31B8DCC, 0xD63F0100, MakeSvc(0xF100)}, // procFrame calc dispatch
                 {0x31BC0B0, 0x3941F008, MakeSvc(0xF101)}, // MethodTree delegate flags
                 {0x34E9600, 0xB9401016, MakeSvc(0xF102)}, // render worker job flags
                 {0x34E9004, 0xF9400C00, MakeSvc(0xF103)}, // post-draw callback
                 {0x11CB544, 0xB9404008, MakeSvc(0xF104)}, // GPU query ring free count
+                {0x31B8EC8, 0x943658B6, MakeSvc(0xF105)}, // procFrame present-event wait
             }};
             const auto& text = nso_header.segments[0];
             const u64 image_size = codeset.memory.size() - module_start;

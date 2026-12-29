@@ -267,9 +267,18 @@ void DynarmicCallbacks64::CallSVC(u32 svc) {
         constexpr u64 JobFlagsLoad = 0x34E9600;
         constexpr u64 PostDrawLoad = 0x34E9004;
         constexpr u64 QueryFreeLoad = 0x11CB544;
+        constexpr u64 ProcFrameWait = 0x31B8EC8;
+        constexpr u64 WaitEvent = 0x3F4F1A0;
 
         if (svc == 0xF100 && site == base + ProcFrameCall) {
             if (state.frame_active) {
+                if (state.wait_pending) {
+                    state.wait_pending = false;
+                    jit.SetRegister(0, state.frame_object);
+                    jit.SetRegister(30, site);
+                    jit.SetPC(state.calc_address);
+                    return;
+                }
                 if (state.calls_remaining != 0) {
                     --state.calls_remaining;
                 }
@@ -279,6 +288,15 @@ void DynarmicCallbacks64::CallSVC(u32 svc) {
                         (state.call_index != 0 ? BankOpen : 0) |
                         (state.call_index + 1 < state.total_calls ? DeferRender : 0);
                     state.phase.store(phase, std::memory_order_release);
+                    if (state.call_index == 1 && state.total_calls > 1 &&
+                        m_memory.Read64(state.frame_object + 0x120) == base + 0x31B8EB0) {
+                        state.consumed_event = state.frame_object + 0x1E8;
+                        state.wait_pending = true;
+                        jit.SetRegister(0, state.consumed_event);
+                        jit.SetRegister(30, site);
+                        jit.SetPC(base + WaitEvent);
+                        return;
+                    }
                     jit.SetRegister(0, state.frame_object);
                     jit.SetRegister(30, site);
                     jit.SetPC(state.calc_address);
@@ -342,6 +360,9 @@ void DynarmicCallbacks64::CallSVC(u32 svc) {
                 }
             }
             state.last_frame_ns = now_ns;
+            state.consumed_event = 0;
+            state.wait_pending = false;
+            state.procframe_wait_active = false;
             state.frame_object = jit.GetRegister(0);
             state.calc_address = calc_address;
             state.total_calls = ticks;
@@ -393,6 +414,22 @@ void DynarmicCallbacks64::CallSVC(u32 svc) {
             const u64 query = jit.GetRegister(0);
             const u32 phase = state.phase.load(std::memory_order_acquire);
             jit.SetRegister(8, (phase & DeferRender) != 0 ? 0 : m_memory.Read32(query + 0x40));
+            return;
+        }
+
+        if (svc == 0xF105 && site == base + ProcFrameWait) {
+            const u64 event = jit.GetRegister(0);
+            if (state.procframe_wait_active) {
+                state.procframe_wait_active = false;
+                return;
+            }
+            if (event != 0 && state.consumed_event == event) {
+                state.consumed_event = 0;
+                return;
+            }
+            state.procframe_wait_active = true;
+            jit.SetRegister(30, site);
+            jit.SetPC(base + WaitEvent);
             return;
         }
     }
