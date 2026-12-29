@@ -230,7 +230,7 @@ public:
     }
 
     bool IsRaidersDynamicFpsPatchApplied() const {
-        return m_raiders_dynamic_fps_patch_applied.load(std::memory_order_relaxed);
+        return m_raiders_dynamic_fps_patch_applied.load(std::memory_order_acquire);
     }
 
     RaidersDynamicFpsState& GetRaidersDynamicFpsState() {
@@ -257,7 +257,7 @@ public:
         state.report_start_ns = 0;
         state.report_frames = 0;
         state.report_ticks = 0;
-        m_raiders_dynamic_fps_patch_applied.store(applied, std::memory_order_relaxed);
+        m_raiders_dynamic_fps_patch_applied.store(applied, std::memory_order_release);
     }
 
     u64 GetOotDeltaAddress() const {
