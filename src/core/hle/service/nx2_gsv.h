@@ -2292,10 +2292,16 @@ private:
         int frames_ahead = Settings::GetDebugKnobAt(1) != ahead_start
                                ? 1
                                : (ahead_start ? -1 : frames_ahead_setting);
-        if (frames_ahead == -1 && (app_program_id == Common::GameIds::DonkeyKongBananzaProgramId ||
-                                   app_program_id == Common::GameIds::OcarinaOfTimeProgramId ||
-                                   app_program_id == Common::GameIds::SplatoonRaidersProgramId ||
-                                   app_program_id == Common::GameIds::LegendsZAProgramId)) {
+        const auto* const process = system.ApplicationProcess();
+        const bool raiders_dynamic =
+            process != nullptr && process->GetProgramId() == Common::GameIds::SplatoonRaidersProgramId &&
+            process->IsRaidersDynamicFpsPatchApplied();
+        if (raiders_dynamic ||
+            (frames_ahead == -1 &&
+             (app_program_id == Common::GameIds::DonkeyKongBananzaProgramId ||
+              app_program_id == Common::GameIds::OcarinaOfTimeProgramId ||
+              app_program_id == Common::GameIds::LegendsZAProgramId))) {
+            // Raiders' catch-up ticks must not race an ahead-of-display GPU queue.
             frames_ahead = 0;
         }
         const auto entered = std::chrono::steady_clock::now();
