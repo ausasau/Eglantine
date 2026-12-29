@@ -11,6 +11,8 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -274,6 +276,24 @@ void DynarmicCallbacks64::CallSVC(u32 svc) {
             if (state.frame_active) {
                 if (state.wait_pending) {
                     state.wait_pending = false;
+                    struct Wake {
+                        std::mutex mutex;
+                        std::condition_variable cv;
+                        bool done{};
+                    };
+                    auto wake = std::make_shared<Wake>();
+                    m_parent.m_system.GPU().RunInOrder([wake] {
+                        {
+                            std::scoped_lock lk{wake->mutex};
+                            wake->done = true;
+                        }
+                        wake->cv.notify_all();
+                    });
+                    Core::Det::GpuWaitPoint(m_parent.m_system, "raiders-catch-up");
+                    std::unique_lock lk{wake->mutex};
+                    wake->cv.wait(lk, [&] {
+                        return wake->done || !m_parent.m_system.IsPoweredOn();
+                    });
                     const u32 phase =
                         (state.call_index != 0 ? BankOpen : 0) |
                         (state.call_index + 1 < state.total_calls ? DeferRender : 0);
