@@ -406,10 +406,10 @@ std::unique_ptr<TranslationMap> InitializeTranslations(QObject* parent) {
            tr("Prevents a green title movie when asynchronous GPU emulation is enabled."));
     INSERT(Settings, raiders_dynamic_fps,
            tr("Splatoon Raiders: Dynamic FPS (experimental)"),
-           tr("Keeps the game's fixed 60 Hz simulation while rendering at the maximum rate supported by "
-              "the display and hardware. Runs multiple simulation updates when rendering falls below 60 FPS "
-              "and render-only frames when rendering exceeds 60 FPS. Requires game update 1.1.0 and the "
-              "Dynarmic CPU backend. Takes effect after restarting the game."));
+           tr("Leaves presentation uncapped while keeping the game's fixed 60 Hz simulation. Runs multiple "
+              "simulation updates when rendering falls below 60 FPS and render-only frames when rendering "
+              "exceeds 60 FPS. Presentation may tear. Requires game update 1.1.0 and the Dynarmic CPU backend. "
+              "Takes effect after restarting the game."));
     INSERT(Settings, barrier_feedback_loops, tr("Barrier feedback loops"),
            tr("Improves rendering of transparency effects in specific games."));
     INSERT(Settings, enable_buffer_history, tr("Enable buffer history"),
