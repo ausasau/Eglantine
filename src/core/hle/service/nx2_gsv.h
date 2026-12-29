@@ -2539,7 +2539,7 @@ private:
                 Nx2DisplayRate::SwapOfWord(timing, Nx2DisplayRate::g_state.Hz()).hz;
             swap_interval = (std::max<u32>)(1, (refresh_rate + 15) / 30);
         }
-        if (forced_interval != 0 && !system.GPU().IsNx2VideoPlaying()) {
+        if (forced_interval != 0 && !system.GPU().IsNx2VideoPlaying() && !raiders_30) {
             swap_interval = forced_interval;
         }
         return swap_interval;
@@ -2554,7 +2554,7 @@ private:
         const bool raiders_30 =
             process != nullptr && process->GetProgramId() == Settings::SplatoonRaidersProgramId &&
             process->IsRaidersDynamicFpsPatchApplied();
-        return speed == 0 && raiders_30 ? 100 : speed;
+        return raiders_30 ? 100 : speed;
     }
 
     bool PresentCoreClock() const {
