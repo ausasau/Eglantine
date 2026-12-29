@@ -2536,7 +2536,6 @@ private:
             process->IsRaidersDynamicFpsPatchApplied();
         u32 swap_interval = std::clamp<u32>(timing >> 16, 1, 4);
         if (mkw_dynamic || raiders_dynamic) {
-            // Raiders renders at the fastest available display interval instead of a fixed 30 FPS.
             swap_interval = 1;
         }
         if (forced_interval != 0 && !system.GPU().IsNx2VideoPlaying() && !raiders_dynamic) {
