@@ -3,8 +3,8 @@ name: ci
 run-name: >-
   ci (${{ github.event_name }}${{ github.event_name == 'pull_request' && format(' #{0}', github.event.pull_request.number) || '' }})
 
-# Entry point of every build. It builds Linux x86_64, then optionally publishes the resulting binary
-# as a GitHub release.
+# Entry point of every build. It builds Linux x86_64 and Windows x86_64, including Linux PGO
+# variants, then optionally publishes the resulting binaries as a GitHub release.
 #
 #   push to nx2 touching VERSION   stable or rc release, aborted when that tag already exists
 #   workflow_dispatch, kind=daily  daily build of the daily branch, started by daily.yml on nx2
@@ -28,11 +28,15 @@ on:
         description: Build Linux binaries
         type: boolean
         default: true
+      build_windows:
+        description: Build Windows binaries
+        type: boolean
+        default: true
       pgo:
         description: Also build the PGO variants
         type: choice
         options: [none, both, only]
-        default: none
+        default: both
       save_cache:
         description: Save the compiler and CPM caches at the end of the job (they are always restored)
         type: boolean
@@ -150,16 +154,36 @@ jobs:
       tag: ${{ needs.prepare.outputs.tag }}
       release: ${{ needs.prepare.outputs.kind == 'stable' || needs.prepare.outputs.kind == 'rc' }}
       nightly: ${{ needs.prepare.outputs.nightly == 'true' }}
-      pgo: ${{ inputs.pgo || (needs.prepare.outputs.kind == 'branch' && 'none' || 'both') }}
+      pgo: ${{ inputs.pgo || 'both' }}
       # Only branch builds follow their branch; a daily also names one, for its label.
       follow_branch: ${{ needs.prepare.outputs.kind == 'branch' && needs.prepare.outputs.branch || '' }}
       arch: x86_64
       save_cache: ${{ inputs.save_cache || (needs.prepare.outputs.kind == 'daily') }}
 
+  windows:
+    name: Windows
+    needs: prepare
+    if: >-
+      needs.prepare.outputs.skip != 'true' &&
+      (github.event_name != 'workflow_dispatch' || inputs.build_windows)
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      sha: ${{ needs.prepare.outputs.sha }}
+      version: ${{ needs.prepare.outputs.version }}
+      display: ${{ needs.prepare.outputs.display }}
+      refspec: ${{ needs.prepare.outputs.refspec }}
+      tag: ${{ needs.prepare.outputs.tag }}
+      release: ${{ needs.prepare.outputs.kind == 'stable' || needs.prepare.outputs.kind == 'rc' }}
+      nightly: ${{ needs.prepare.outputs.nightly == 'true' }}
+      # PGO is currently not implemented by the reusable Windows workflow.
+      pgo: none
+      follow_branch: ${{ needs.prepare.outputs.kind == 'branch' && needs.prepare.outputs.branch || '' }}
+      save_cache: ${{ inputs.save_cache || (needs.prepare.outputs.kind == 'daily') }}
+
   # Posts to the CI alerts channel whenever the build or a required check fails.
   failure-notice:
     name: CI failure notice
-    needs: [prepare, linux, release]
+    needs: [prepare, linux, windows, release]
     if: always() && contains(needs.*.result, 'failure')
     runs-on: ubuntu-24.04
     permissions:
@@ -180,7 +204,7 @@ jobs:
           SHA="${GITHUB_SHA::7}"
           FAILED=$(jq -r '[to_entries[] | select(.value.result == "failure") | .key] | join(",")' <<<"$NEEDS")
           FAILED_NAMES=$(jq -r '
-            {prepare: "Prepare scheme", linux: "Linux",
+            {prepare: "Prepare scheme", linux: "Linux", windows: "Windows",
              release: "Publish release"} as $names
             | [to_entries[] | select(.value.result == "failure")]
             | "**Failed jobs**\n" + (
@@ -276,10 +300,10 @@ jobs:
             echo "::warning::Could not post the CI failure notice to Discord."
           exit 0
 
-  # Publishes only after the Linux build succeeds.
+  # Publishes only after both Linux and Windows builds succeed.
   release:
     name: Publish release
-    needs: [prepare, linux]
+    needs: [prepare, linux, windows]
     if: >-
       always() &&
       needs.prepare.result == 'success' &&

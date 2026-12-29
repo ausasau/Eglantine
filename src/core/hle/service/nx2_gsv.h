@@ -2477,11 +2477,7 @@ private:
                      m_presents, swap_interval, refresh_rate);
         }
         const auto now = system.CoreTiming().GetGlobalTimeNs();
-        std::chrono::nanoseconds interval{};
-        if (const u32 speed = PresentationSpeed(); speed != 0) {
-            interval = std::chrono::nanoseconds{
-                100'000'000'000LL * swap_interval / refresh_rate / speed};
-        }
+        const auto interval = PresentationInterval(swap_interval, refresh_rate);
         m_release_time = interval.count() == 0 ? now : (std::max)(now, m_release_time);
         system.CoreTiming().ScheduleEvent(m_release_time, m_release_timer, true);
         m_release_time += interval;
@@ -2547,13 +2543,44 @@ private:
     u32 PresentationSpeed() const {
         const u32 configured_speed =
             Settings::values.use_speed_limit.GetValue() ? Settings::SpeedLimit() : 0;
-        const u32 speed =
-            m_objects->mkw_movie_activity.PresentationSpeed(MkwMovieNow(system), configured_speed);
+        return m_objects->mkw_movie_activity.PresentationSpeed(MkwMovieNow(system), configured_speed);
+    }
+
+    bool RaidersDynamicFpsEnabled() const {
         const auto* const process = system.ApplicationProcess();
-        const bool raiders_dynamic =
-            process != nullptr && process->GetProgramId() == Common::GameIds::SplatoonRaidersProgramId &&
-            process->IsRaidersDynamicFpsPatchApplied();
-        return raiders_dynamic ? 0 : speed;
+        return process != nullptr && process->GetProgramId() == Common::GameIds::SplatoonRaidersProgramId &&
+               process->IsRaidersDynamicFpsPatchApplied();
+    }
+
+    std::chrono::nanoseconds PresentationInterval(u32 swap_interval, u32 refresh_rate) const {
+        if (RaidersDynamicFpsEnabled()) {
+            u32 target_fps = 0;
+            switch (Settings::values.raiders_fps_limit.GetValue()) {
+            case Settings::RaidersFpsLimit::Target_30:
+                target_fps = 30;
+                break;
+            case Settings::RaidersFpsLimit::Target_60:
+                target_fps = 60;
+                break;
+            case Settings::RaidersFpsLimit::Target_120:
+                target_fps = 120;
+                break;
+            case Settings::RaidersFpsLimit::Uncapped:
+                return {};
+            }
+            if (target_fps == 0) {
+                return {};
+            }
+            return std::chrono::nanoseconds{1'000'000'000LL * swap_interval / target_fps};
+        }
+
+        const u32 speed = PresentationSpeed();
+        if (speed == 0) {
+            return {};
+        }
+        const u32 effective_refresh = refresh_rate == 0 ? 60 : refresh_rate;
+        return std::chrono::nanoseconds{
+            100'000'000'000LL * swap_interval / effective_refresh / speed};
     }
 
     bool PresentCoreClock() const {
@@ -2565,16 +2592,16 @@ private:
         const u32 swap_interval = SwapInterval(timing);
         const u32 display_hz = Nx2DisplayRate::g_state.Hz();
         const u32 refresh_rate = Nx2DisplayRate::SwapOfWord(timing, display_hz).hz;
-        const u32 speed = PresentationSpeed(refresh_rate);
-        if (speed == 0) {
+        const u32 speed = PresentationSpeed();
+        const auto interval = PresentationInterval(swap_interval, refresh_rate);
+        if (interval.count() == 0) {
             return;
         }
+        const bool raiders_dynamic = RaidersDynamicFpsEnabled();
         if (timing != std::exchange(m_swap_word, timing)) {
             LOG_INFO(Service, "nx2:vi2 present #{} swap interval {} at {} Hz (word 12 = {:#x})",
                      m_presents, swap_interval, refresh_rate, timing);
         }
-        const auto interval = std::chrono::nanoseconds{
-            100'000'000'000LL * swap_interval / refresh_rate / speed};
         if (PresentCoreClock()) {
             const auto now = system.CoreTiming().GetGlobalTimeNs();
             auto core_interval = interval;
@@ -2592,9 +2619,12 @@ private:
                     period = m_vsync->period;
                 }
             }
-            const bool shared_vsync = period.count() > 0 && speed == 100 &&
-                                      display_hz % refresh_rate == 0 &&
-                                      period.count() == 1'000'000'000LL / display_hz;
+            const auto vblank_interval =
+                period * swap_interval * (display_hz / refresh_rate);
+            const bool shared_vsync =
+                period.count() > 0 && display_hz % refresh_rate == 0 &&
+                period.count() == 1'000'000'000LL / display_hz &&
+                (raiders_dynamic ? core_interval == vblank_interval : speed == 100);
             if (shared_vsync) {
                 core_interval = period * swap_interval * (display_hz / refresh_rate);
                 if (m_next_core_vblank == std::chrono::nanoseconds{} ||

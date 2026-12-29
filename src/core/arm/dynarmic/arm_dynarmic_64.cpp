@@ -373,15 +373,27 @@ void DynarmicCallbacks64::CallSVC(u32 svc) {
                     const s64 owed = state.debt_ns + static_cast<s64>(elapsed);
                     s64 count = (owed + static_cast<s64>(TickPeriodNs / 2)) /
                                 static_cast<s64>(TickPeriodNs);
-                    if (count < 0) {
-                        count = 0;
-                    }
-                    if (count > 4) {
-                        state.debt_ns = 0;
-                        ticks = 4;
+                    const auto fps_limit = Settings::values.raiders_fps_limit.GetValue();
+                    const bool require_logic_tick =
+                        fps_limit == Settings::RaidersFpsLimit::Target_30 ||
+                        fps_limit == Settings::RaidersFpsLimit::Target_60;
+                    if (count < 1 && require_logic_tick) {
+                        // With a 30/60 FPS cap, never insert a render-only frame.
+                        // Preserve the fractional timing error so later frames can still catch up to 60 Hz.
+                        state.debt_ns = owed > 0 ? owed - static_cast<s64>(TickPeriodNs)
+                                                 : -static_cast<s64>(TickPeriodNs);
+                        ticks = 1;
                     } else {
-                        ticks = static_cast<u32>(count);
-                        state.debt_ns = owed - count * static_cast<s64>(TickPeriodNs);
+                        if (count < 0) {
+                            count = 0;
+                        }
+                        if (count > 4) {
+                            state.debt_ns = 0;
+                            ticks = 4;
+                        } else {
+                            ticks = static_cast<u32>(count);
+                            state.debt_ns = owed - count * static_cast<s64>(TickPeriodNs);
+                        }
                     }
                 }
             }
