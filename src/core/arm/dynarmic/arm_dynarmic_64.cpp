@@ -360,6 +360,23 @@ void DynarmicCallbacks64::CallSVC(u32 svc) {
                     }
                 }
             }
+            if (state.report_start_ns == 0) {
+                state.report_start_ns = now_ns;
+            }
+            ++state.report_frames;
+            state.report_ticks += ticks;
+            if (now_ns - state.report_start_ns >= 5'000'000'000ULL) {
+                const double seconds =
+                    static_cast<double>(now_ns - state.report_start_ns) / 1'000'000'000.0;
+                LOG_INFO(Core_ARM,
+                         "Splatoon Raiders dynamic FPS: {:.1f} rendered frames/s, {:.1f} "
+                         "simulation ticks/s",
+                         static_cast<double>(state.report_frames) / seconds,
+                         static_cast<double>(state.report_ticks) / seconds);
+                state.report_start_ns = now_ns;
+                state.report_frames = 0;
+                state.report_ticks = 0;
+            }
             state.last_frame_ns = now_ns;
             state.consumed_event = 0;
             state.wait_pending = false;

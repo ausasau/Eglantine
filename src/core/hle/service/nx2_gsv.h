@@ -2412,7 +2412,13 @@ private:
             forced != nullptr ? forced[0] != '0'
                               : system.GetApplicationProcessProgramID() !=
                                     Common::GameIds::OcarinaOfTimeProgramId;
-        return enabled && Settings::values.use_multi_core.GetValue();
+        const auto* const process = system.ApplicationProcess();
+        const bool raiders_dynamic =
+            process != nullptr && process->GetProgramId() == Settings::SplatoonRaidersProgramId &&
+            process->IsRaidersDynamicFpsPatchApplied() && Settings::values.raiders_dynamic_fps.GetValue();
+        // Keep Raiders' simulation and presentation in lockstep. Its catch-up hook must not
+        // run ahead of the actual display queue and accumulate draw-only frames.
+        return enabled && !raiders_dynamic && Settings::values.use_multi_core.GetValue();
     }
 
     static constexpr u32 ReleaseBackstopDepth = 4;
