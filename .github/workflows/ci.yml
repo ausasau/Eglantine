@@ -3,8 +3,8 @@ name: ci
 run-name: >-
   ci (${{ github.event_name }}${{ github.event_name == 'pull_request' && format(' #{0}', github.event.pull_request.number) || '' }})
 
-# Entry point of every build. It builds Linux x86_64 and Windows x86_64, then optionally publishes
-# the resulting binaries as a GitHub release.
+# Entry point of every build. It builds Linux x86_64, then optionally publishes the resulting binary
+# as a GitHub release.
 #
 #   push to nx2 touching VERSION   stable or rc release, aborted when that tag already exists
 #   workflow_dispatch, kind=daily  daily build of the daily branch, started by daily.yml on nx2
@@ -26,10 +26,6 @@ on:
         default: branch
       build_linux:
         description: Build Linux binaries
-        type: boolean
-        default: true
-      build_windows:
-        description: Build Windows binaries
         type: boolean
         default: true
       pgo:
@@ -160,35 +156,12 @@ jobs:
       arch: x86_64
       save_cache: ${{ inputs.save_cache || (needs.prepare.outputs.kind == 'daily') }}
 
-  windows:
-    name: Windows
-    needs: prepare
-    if: >-
-      needs.prepare.outputs.skip != 'true' &&
-      (github.event_name != 'workflow_dispatch' ||
-       inputs.build_windows)
-    uses: ./.github/workflows/build-windows.yml
-    with:
-      sha: ${{ needs.prepare.outputs.sha }}
-      version: ${{ needs.prepare.outputs.version }}
-      display: ${{ needs.prepare.outputs.display }}
-      refspec: ${{ needs.prepare.outputs.refspec }}
-      tag: ${{ needs.prepare.outputs.tag }}
-      release: ${{ needs.prepare.outputs.kind == 'stable' || needs.prepare.outputs.kind == 'rc' }}
-      nightly: ${{ needs.prepare.outputs.nightly == 'true' }}
-      pgo: ${{ inputs.pgo || (needs.prepare.outputs.kind == 'branch' && 'none' || 'both') }}
-      follow_branch: ${{ needs.prepare.outputs.kind == 'branch' && needs.prepare.outputs.branch || '' }}
-      save_cache: ${{ inputs.save_cache || (needs.prepare.outputs.kind == 'daily') }}
-
-
-
-
   # Posts to the CI alerts channel whenever a job in this run fails. Nix is
   # included; when it is the only failure the notice also says that it does
   # not block release publication, matching Nix's non-gating role.
   failure-notice:
     name: CI failure notice
-    needs: [prepare, linux, windows, release]
+    needs: [prepare, linux, release]
     if: always() && contains(needs.*.result, 'failure')
     runs-on: ubuntu-24.04
     permissions:
@@ -209,16 +182,13 @@ jobs:
           SHA="${GITHUB_SHA::7}"
           FAILED=$(jq -r '[to_entries[] | select(.value.result == "failure") | .key] | join(",")' <<<"$NEEDS")
           FAILED_NAMES=$(jq -r '
-            {prepare: "Prepare scheme", linux: "Linux", windows: "Windows",
+            {prepare: "Prepare scheme", linux: "Linux",
              release: "Publish release"} as $names
             | [to_entries[] | select(.value.result == "failure")]
             | "**Failed jobs**\n" + (
                 if length == 0 then "- Unknown job"
                 else map("- **" + ($names[.key] // .key) + "**") | join("\n")
                 end)' <<<"$NEEDS")
-          NIX_ONLY=false
-          if [ "$FAILED" = "nix" ]; then NIX_ONLY=true; fi
-
           # Pull the failure output first. The annotation and the step summary should name the
           # real diagnostic instead of only the step's "Process completed with exit code N" line.
           # Logs can lag behind a run, so fall back to the job annotations and then to a bare link.
@@ -246,19 +216,11 @@ jobs:
           if [ ${#FIRST_ERROR} -gt 300 ]; then FIRST_ERROR="${FIRST_ERROR:0:300}…"; fi
 
           # The annotations are the part that works with no setup at all.
-          if [ "$NIX_ONLY" = true ]; then
-            echo "::warning::Nix failed on ${GITHUB_REF_NAME} (${SHA}, ${GITHUB_EVENT_NAME}) and is the only failed job. Nix does not gate release publication. ${URL}"
-          else
-            echo "::error::CI failed on ${GITHUB_REF_NAME} (${SHA}, ${GITHUB_EVENT_NAME}). Failed jobs: ${FAILED}. ${URL}"
-          fi
+          echo "::error::CI failed on ${GITHUB_REF_NAME} (${SHA}, ${GITHUB_EVENT_NAME}). Failed jobs: ${FAILED}. ${URL}"
           if [ -n "$FIRST_ERROR" ]; then
             FIRST_ERROR=${FIRST_ERROR//'%'/'%25'}
             FIRST_ERROR=${FIRST_ERROR//$'\r'/}
-            if [ "$NIX_ONLY" = true ]; then
-              echo "::warning::${FIRST_ERROR}"
-            else
-              echo "::error::${FIRST_ERROR}"
-            fi
+            echo "::error::${FIRST_ERROR}"
           fi
           {
             echo "### CI failure"
@@ -276,11 +238,7 @@ jobs:
           # alerts webhook instead of the public release channel.
           if [ -z "$WEBHOOK" ]; then echo "No DISCORD_DEV_WEBHOOK_URL secret, skipping."; exit 0; fi
 
-          if [ "$NIX_ONLY" = true ]; then
-            IMPACT="Not release-blocking; Nix does not gate release publication."
-          else
-            IMPACT="Release publication is blocked."
-          fi
+          IMPACT="Release publication is blocked."
           TITLE="CI failed on ${GITHUB_REF_NAME}"
           if [ ${#TITLE} -gt 250 ]; then TITLE="${TITLE:0:250}…"; fi
           CONTENT="<@${PING}> ${TITLE} (${SHA})"
@@ -320,10 +278,10 @@ jobs:
             echo "::warning::Could not post the CI failure notice to Discord."
           exit 0
 
-  # Publishes only when every OS that ran succeeded (skipped OSes don't count).
+  # Publishes only after the Linux build succeeds.
   release:
     name: Publish release
-    needs: [prepare, linux, windows]
+    needs: [prepare, linux]
     if: >-
       always() &&
       needs.prepare.result == 'success' &&
