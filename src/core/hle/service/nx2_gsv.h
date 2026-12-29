@@ -2292,16 +2292,17 @@ private:
         int frames_ahead = Settings::GetDebugKnobAt(1) != ahead_start
                                ? 1
                                : (ahead_start ? -1 : frames_ahead_setting);
+        if (frames_ahead == -1 && (app_program_id == Common::GameIds::DonkeyKongBananzaProgramId ||
+                                   app_program_id == Common::GameIds::OcarinaOfTimeProgramId ||
+                                   app_program_id == Common::GameIds::SplatoonRaidersProgramId ||
+                                   app_program_id == Common::GameIds::LegendsZAProgramId)) {
+            frames_ahead = 0;
+        }
         const auto* const process = system.ApplicationProcess();
         const bool raiders_dynamic =
             process != nullptr && process->GetProgramId() == Common::GameIds::SplatoonRaidersProgramId &&
             process->IsRaidersDynamicFpsPatchApplied();
-        if (raiders_dynamic ||
-            (frames_ahead == -1 &&
-             (app_program_id == Common::GameIds::DonkeyKongBananzaProgramId ||
-              app_program_id == Common::GameIds::OcarinaOfTimeProgramId ||
-              app_program_id == Common::GameIds::LegendsZAProgramId))) {
-            // Raiders' catch-up ticks must not race an ahead-of-display GPU queue.
+        if (raiders_dynamic) {
             frames_ahead = 0;
         }
         const auto entered = std::chrono::steady_clock::now();
@@ -2418,13 +2419,7 @@ private:
             forced != nullptr ? forced[0] != '0'
                               : system.GetApplicationProcessProgramID() !=
                                     Common::GameIds::OcarinaOfTimeProgramId;
-        const auto* const process = system.ApplicationProcess();
-        const bool raiders_dynamic =
-            process != nullptr && process->GetProgramId() == Settings::SplatoonRaidersProgramId &&
-            process->IsRaidersDynamicFpsPatchApplied();
-        // Keep Raiders' simulation and presentation in lockstep. Its catch-up hook must not
-        // run ahead of the actual display queue and accumulate draw-only frames.
-        return enabled && !raiders_dynamic && Settings::values.use_multi_core.GetValue();
+        return enabled && Settings::values.use_multi_core.GetValue();
     }
 
     static constexpr u32 ReleaseBackstopDepth = 4;
