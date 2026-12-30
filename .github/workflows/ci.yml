@@ -3,7 +3,7 @@ name: ci
 run-name: >-
   ci (${{ github.event_name }}${{ github.event_name == 'pull_request' && format(' #{0}', github.event.pull_request.number) || '' }})
 
-# Entry point for the Raiders branch build. Linux x86_64 only, without PGO.
+# Entry point for the Raiders branch build. Linux x86_64, with optional PGO variants.
 #
 #   push to nx2 touching VERSION   stable or rc release, aborted when that tag already exists
 #   workflow_dispatch, kind=daily  daily build of the daily branch, started by daily.yml on nx2
@@ -153,7 +153,8 @@ jobs:
       tag: ${{ needs.prepare.outputs.tag }}
       release: ${{ needs.prepare.outputs.kind == 'stable' || needs.prepare.outputs.kind == 'rc' }}
       nightly: ${{ needs.prepare.outputs.nightly == 'true' }}
-      pgo: none
+      # Manual branch builds can request the PGO variant; pushes stay non-PGO.
+      pgo: ${{ inputs.pgo || 'none' }}
       # Only branch builds follow their branch; a daily also names one, for its label.
       follow_branch: ${{ needs.prepare.outputs.kind == 'branch' && needs.prepare.outputs.branch || '' }}
       arch: x86_64
